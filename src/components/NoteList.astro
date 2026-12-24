@@ -20,7 +20,9 @@ const components = {
 <div class={className} {...props}>
   {dates.map(d => (
     <section class='not-last:border-bor mt-4 flex items-start gap-6 not-last:border-b not-last:border-dotted first:mt-0 md:mt-6 md:gap-8'>
-      <small class='text-sec mt-0.5'>{d}</small>
+      <h2 class='text-sec mt-0.5 font-normal text-[80%] leading-relaxed'>
+        {d}
+      </h2>
       <ul class='mb-4 md:mb-6'>
         {notes[d].map(n =>
           render(n).then(({ Content }) => (

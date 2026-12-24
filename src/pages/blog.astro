@@ -28,7 +28,7 @@ const years = Object.keys(posts).toSorted((a, b) => parseInt(b) - parseInt(a))
   <h1 class='sr-only'>Blog</h1>
   {years.map(y => (
     <section class='[&:not(:first-of-type)]:mt-8'>
-      <small class='text-sec'>{y}</small>
+      <h2 class='text-sec mt-0 font-normal text-[80%] leading-relaxed'>{y}</h2>
       <ul class='mt-2'>
         {posts[y].map(p => (
           <li>
