@@ -37,19 +37,40 @@ export function volume(text) {
 
 export const signed = n => `${n > 0 ? '+' : ''}${n.toLocaleString('en-US')}`
 
+const TOOL_TIMEOUT_MS = Number(process.env.GATES_TIMEOUT_MS ?? 600000)
+
 // Asynchronous, so the gates' tools run side by side and a check takes as long as its slowest gate.
 export function run(root, cmd, args) {
   return new Promise(resolve => {
     const child = spawn(cmd, args, { cwd: root })
     const out = []
     const err = []
+    let settled = false
+    let timer
+    const finish = result => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      resolve(result)
+    }
+    if (Number.isFinite(TOOL_TIMEOUT_MS) && TOOL_TIMEOUT_MS > 0) {
+      timer = setTimeout(() => {
+        child.kill('SIGKILL')
+        const stderr = Buffer.concat(err).toString('utf8')
+        finish({
+          code: 124,
+          out: Buffer.concat(out).toString('utf8'),
+          err: `${stderr ? `${stderr}\n` : ''}Error: ${path.basename(cmd)} timed out after ${TOOL_TIMEOUT_MS}ms`,
+        })
+      }, TOOL_TIMEOUT_MS)
+    }
     child.stdout.on('data', chunk => out.push(chunk))
     child.stderr.on('data', chunk => err.push(chunk))
     child.on('error', error =>
-      resolve({ missing: true, out: '', err: String(error) })
+      finish({ missing: true, out: '', err: String(error) })
     )
     child.on('close', code =>
-      resolve({
+      finish({
         code,
         out: Buffer.concat(out).toString('utf8'),
         err: Buffer.concat(err).toString('utf8'),

@@ -14,7 +14,6 @@ import {
 } from './baseline.mjs'
 
 const DEFAULT_CONFIG = {
-  preset: 'minimal',
   src: ['src'],
   tests: ['test'],
   crap: { threshold: 10 },
@@ -30,9 +29,12 @@ export function loadConfig(root) {
     crap: { ...DEFAULT_CONFIG.crap, ...user.crap },
   }
   if (config.gates === undefined) {
-    config.gates = exists
-      ? (PRESETS[config.preset] ?? PRESETS.minimal)
-      : [...Object.keys(BUILTIN_GATES), 'verify']
+    // A preset only applies when the config names one. Legacy configs without gates/preset keep
+    // the old all-gates default; a repo with no config also gets all gates (tests/CLI rely on it).
+    config.gates =
+      user.preset && PRESETS[user.preset]
+        ? PRESETS[user.preset]
+        : [...Object.keys(BUILTIN_GATES), 'verify']
   }
   return config
 }

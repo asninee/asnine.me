@@ -19,6 +19,11 @@ function template(name) {
   return fs.readFileSync(path.join(REPO_ROOT, 'templates', name), 'utf8')
 }
 
+// Python tools come from upstream git; pin the commits the gates have been tested with.
+const TOOL_PINS = {
+  crapper: 'c757ec79a6c15dc815238bbd9c2f4601eb54d3cc',
+}
+
 function packageManager(root) {
   if (fs.existsSync(path.join(root, 'pnpm-lock.yaml'))) return 'pnpm'
   if (fs.existsSync(path.join(root, 'yarn.lock'))) return 'yarn'
@@ -247,6 +252,32 @@ function enabledSummary(config) {
   return config.gates.join(', ')
 }
 
+function toolHead(dir) {
+  try {
+    return execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return null
+  }
+}
+
+function checkoutTool(dir, name) {
+  const pin = TOOL_PINS[name]
+  if (!pin || toolHead(dir) === pin) return
+  try {
+    execFileSync('git', ['-C', dir, 'fetch', '-q', '--depth', '1', 'origin', pin], {
+      stdio: 'inherit',
+    })
+  } catch {
+    // The commit may already be in the local history.
+  }
+  execFileSync('git', ['-C', dir, 'checkout', '-q', '--detach', pin], {
+    stdio: 'inherit',
+  })
+}
+
 export function fetchTools(root) {
   fs.mkdirSync(TOOLS_DIR, { recursive: true })
   const tools = needs(root, 'tools')
@@ -257,14 +288,23 @@ export function fetchTools(root) {
   for (const name of tools) {
     const dir = path.join(TOOLS_DIR, name)
     if (fs.existsSync(dir)) {
-      console.log(`ok       ${dir}`)
+      const before = toolHead(dir)
+      checkoutTool(dir, name)
+      const after = toolHead(dir)
+      console.log(
+        before !== after ? `updated  ${dir}` : `ok       ${dir}`
+      )
       continue
     }
+    const pin = TOOL_PINS[name]
     execFileSync(
       'git',
-      ['clone', '-q', '--depth', '1', `https://github.com/unclebob/${name}`, dir],
+      pin
+        ? ['clone', '-q', `https://github.com/unclebob/${name}`, dir]
+        : ['clone', '-q', '--depth', '1', `https://github.com/unclebob/${name}`, dir],
       { stdio: 'inherit' }
     )
+    checkoutTool(dir, name)
     console.log(`fetched  ${dir}`)
   }
 }
