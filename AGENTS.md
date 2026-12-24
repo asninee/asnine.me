@@ -20,5 +20,6 @@ skill at `skills/release/SKILL.md`.
   behavior, and `noopener noreferrer` on external links.
 - Changing a shared component API or base token is a shared-contract change:
   call it out for human review.
-- Verify with `pnpm validate`; for visual changes, check a preview/screenshot.
+- Verify with `pnpm validate` (includes deterministic UI checks in
+  `scripts/ui-contract.mjs`); for visual changes, check a preview/screenshot.
 - For component-boundary or consistency review, use `skills/ui-review/SKILL.md`.

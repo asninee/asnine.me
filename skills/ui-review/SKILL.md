@@ -6,7 +6,9 @@ description: Review UI component boundaries, prop contracts, and shared patterns
 # UI review
 
 Read the `UI` section of `AGENTS.md`, then inspect the changed UI, its callers, and
-existing patterns. Review read-only unless asked to change.
+existing patterns. Review read-only unless asked to change. Mechanical rules in
+`scripts/ui-contract.mjs` run in `pnpm validate`; focus on judgment they cannot
+encode.
 
 Check only concrete, observable issues:
 

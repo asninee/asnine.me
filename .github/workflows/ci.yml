@@ -50,6 +50,9 @@ jobs:
         id: build
         run: pnpm build
 
+      - name: Check UI contract
+        run: pnpm check:ui
+
       - name: Audit site
         id: lighthouse
         continue-on-error: true
