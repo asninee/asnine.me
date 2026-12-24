@@ -1,16 +1,49 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { MAX_SHOWN, run } from './util.mjs'
-import { tsGates } from './packs/ts.mjs'
-import { qualityGates } from './packs/quality.mjs'
-import { testGates } from './packs/tests.mjs'
+import { GATE_META } from './meta.mjs'
 
-// Built-in gates grouped in packs. Each declares its phases, init/tools needs and run(ctx).
-export const BUILTIN_GATES = {
-  ...tsGates,
-  ...qualityGates,
-  ...testGates,
+const PACK_EXPORTS = {
+  ts: 'tsGates',
+  quality: 'qualityGates',
+  tests: 'testGates',
 }
+
+async function runBuiltin(id, meta, ctx) {
+  try {
+    const pack = await import(`./packs/${meta.pack}.mjs`)
+    const descriptor = pack[PACK_EXPORTS[meta.pack]]?.[id]
+    if (!descriptor?.run) {
+      return { failed: `gate ${id} missing from pack ${meta.pack}` }
+    }
+    return await descriptor.run(ctx)
+  } catch (error) {
+    if (error?.code === 'ERR_MODULE_NOT_FOUND') {
+      return {
+        failed: `gate ${id} needs lib/packs/${meta.pack}.mjs: ${error.message}`,
+      }
+    }
+    throw error
+  }
+}
+
+function makeBuiltinGate(id, meta) {
+  return {
+    phases: meta.phases,
+    needs: meta.needs ?? {},
+    fileScoped: meta.fileScoped ?? true,
+    unbaselined: meta.unbaselined ?? false,
+    async run(ctx) {
+      return runBuiltin(id, meta, ctx)
+    },
+  }
+}
+
+// Built-in gates load their pack on first run; metadata stays in lib/meta.mjs so init and phases
+// work in projects that only vendored the packs their config enables.
+export const BUILTIN_GATES = Object.fromEntries(
+  Object.entries(GATE_META).map(([id, meta]) => [id, makeBuiltinGate(id, meta)])
+)
 
 export const PRESETS = {
   minimal: ['types', 'lint', 'silence', 'test'],
@@ -55,4 +88,3 @@ export function makeCommandGate(id, spec) {
   }
 }
 
-// --- tool adapters ---------------------------------------------------------------------------

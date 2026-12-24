@@ -12,6 +12,15 @@ export const TOOLS_DIR =
 // Files a TypeScript project's static gates read.
 export const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
 
+export const isTestFile = (config, file) =>
+  config.tests.some(dir => file.startsWith(`${dir}/`)) ||
+  /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)
+
+export const isSourceFile = (config, file) =>
+  CODE.test(file) &&
+  config.src.some(dir => file.startsWith(`${dir}/`)) &&
+  !isTestFile(config, file)
+
 // Tokens × log2(distinct tokens), Halstead's volume, with comments left out.
 // Formatting and renaming leave it unchanged; deleting, inlining and repetition lower it.
 const LEX =

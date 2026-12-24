@@ -1,6 +1,14 @@
 import path from 'node:path'
-import { CODE, git, readOrNull, readStdin, rel, signed, volume } from './util.mjs'
-import { isSourceFile } from './packs/ts.mjs'
+import {
+  CODE,
+  git,
+  isSourceFile,
+  readOrNull,
+  readStdin,
+  rel,
+  signed,
+  volume,
+} from './util.mjs'
 import { loadBaseline, newViolations } from './baseline.mjs'
 import {
   enabledGateIds,

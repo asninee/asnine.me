@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { DIR, TOOLS_DIR, git } from './util.mjs'
 import { PRESETS } from './gates.mjs'
-import { loadConfig, needs } from './runner.mjs'
+import { packsFor } from './meta.mjs'
+import { enabledGateIds, loadConfig, needs } from './runner.mjs'
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -118,20 +119,45 @@ function claudeHooks(root) {
   return notes
 }
 
-// Copy the harness (entry, core modules, templates) into the project. Config and baseline stay put.
-function copyHarness(root, notes) {
+const CORE_LIB_FILES = [
+  'util.mjs',
+  'baseline.mjs',
+  'meta.mjs',
+  'gates.mjs',
+  'runner.mjs',
+  'hooks.mjs',
+  'cli.mjs',
+  'init.mjs',
+]
+
+// Copy the core harness plus only the packs the config enables. Config and baseline stay put.
+function copyHarness(root, config, notes) {
   const target = path.join(root, DIR)
   if (path.resolve(REPO_ROOT) === path.resolve(target)) {
     notes.push(`ok       ${DIR}/`)
     return
   }
   fs.mkdirSync(target, { recursive: true })
-  fs.cpSync(path.join(REPO_ROOT, 'gates.mjs'), path.join(target, 'gates.mjs'))
+  fs.copyFileSync(
+    path.join(REPO_ROOT, 'gates.mjs'),
+    path.join(target, 'gates.mjs')
+  )
   const lib = path.join(REPO_ROOT, 'lib')
   const libTarget = path.join(target, 'lib')
   fs.rmSync(libTarget, { recursive: true, force: true })
-  fs.cpSync(lib, libTarget, { recursive: true })
-  notes.push(`copied   ${DIR}/gates.mjs, ${DIR}/lib`)
+  fs.mkdirSync(libTarget, { recursive: true })
+  for (const file of CORE_LIB_FILES) {
+    fs.copyFileSync(path.join(lib, file), path.join(libTarget, file))
+  }
+  const packs = packsFor(enabledGateIds(config))
+  for (const pack of packs) {
+    const targetPack = path.join(libTarget, 'packs', `${pack}.mjs`)
+    fs.mkdirSync(path.dirname(targetPack), { recursive: true })
+    fs.copyFileSync(path.join(lib, 'packs', `${pack}.mjs`), targetPack)
+  }
+  notes.push(
+    `copied   ${DIR}/gates.mjs, ${DIR}/lib (${packs.length ? packs.join(', ') : 'custom commands only'})`
+  )
 }
 
 function workflowText(root, pm) {
@@ -171,7 +197,7 @@ export function init(dir, opts = {}) {
     )
   }
   const notes = []
-  copyHarness(root, notes)
+  fs.mkdirSync(path.join(root, DIR), { recursive: true })
   writeIfAbsent(
     root,
     `${DIR}/config.json`,
@@ -179,6 +205,7 @@ export function init(dir, opts = {}) {
     notes
   )
   const config = loadConfig(root)
+  copyHarness(root, config, notes)
   for (const file of needs(root, 'files')) {
     writeIfAbsent(root, file, template(path.basename(file)), notes)
   }
