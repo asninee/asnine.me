@@ -10,7 +10,6 @@ import {
   guardStaged,
   loadBaseline,
   newViolations,
-  reportRaised,
   writeBaseline,
 } from './baseline.mjs'
 
@@ -270,5 +269,3 @@ export async function baselineCmd(root, opts) {
   writeBaseline(root, next)
 }
 
-// Keep reportRaised exported from runner for callers that used it from the old entry.
-export { reportRaised }

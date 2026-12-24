@@ -127,13 +127,25 @@ function copyHarness(root, notes) {
   }
   fs.mkdirSync(target, { recursive: true })
   fs.cpSync(path.join(REPO_ROOT, 'gates.mjs'), path.join(target, 'gates.mjs'))
-  for (const dir of ['lib', 'templates']) {
-    const from = path.join(REPO_ROOT, dir)
-    const to = path.join(target, dir)
-    fs.rmSync(to, { recursive: true, force: true })
-    fs.cpSync(from, to, { recursive: true })
-  }
-  notes.push(`copied   ${DIR}/gates.mjs, ${DIR}/lib, ${DIR}/templates`)
+  const lib = path.join(REPO_ROOT, 'lib')
+  const libTarget = path.join(target, 'lib')
+  fs.rmSync(libTarget, { recursive: true, force: true })
+  fs.cpSync(lib, libTarget, { recursive: true })
+  notes.push(`copied   ${DIR}/gates.mjs, ${DIR}/lib`)
+}
+
+function workflowText(root, pm) {
+  const text = template(`gates.${pm === 'pnpm' ? 'pnpm' : 'npm'}.yml`)
+  if (needs(root, 'tools').length) return text
+  return text
+    .split('\n')
+    .filter(
+      line =>
+        !line.includes('actions/setup-python@') &&
+        !line.includes("python-version: '3.12'") &&
+        !line.includes('node .gates/gates.mjs tools')
+    )
+    .join('\n')
 }
 
 function defaultConfig(preset) {
@@ -142,7 +154,6 @@ function defaultConfig(preset) {
     gates: PRESETS[preset],
     src: ['src'],
     tests: ['test'],
-    crap: { threshold: 10 },
   }
 }
 
@@ -181,7 +192,7 @@ export function init(dir, opts = {}) {
   writeIfAbsent(
     root,
     '.github/workflows/gates.yml',
-    template(`gates.${pm === 'pnpm' ? 'pnpm' : 'npm'}.yml`),
+    workflowText(root, pm),
     notes
   )
   notes.push(ensureIgnored(root, ['.metrics/', 'coverage/']))
