@@ -24,6 +24,12 @@ const TOOL_PINS = {
   crapper: 'c757ec79a6c15dc815238bbd9c2f4601eb54d3cc',
 }
 
+// Upstream dependency ranges move faster than the pinned tool; pin the Python versions it was
+// tested with. (tree-sitter-language-pack 2.x removed download(), breaking crapper c757ec7.)
+const TOOL_PYTHON_PINS = {
+  crapper: ['tree-sitter==0.26.1', 'tree-sitter-language-pack==1.25.2'],
+}
+
 function packageManager(root) {
   if (fs.existsSync(path.join(root, 'pnpm-lock.yaml'))) return 'pnpm'
   if (fs.existsSync(path.join(root, 'yarn.lock'))) return 'yarn'
@@ -172,8 +178,7 @@ function workflowText(root, pm) {
     .split('\n')
     .filter(
       line =>
-        !line.includes('actions/setup-python@') &&
-        !line.includes("python-version: '3.12'") &&
+        !line.includes('astral-sh/setup-uv@') &&
         !line.includes('node .gates/gates.mjs tools')
     )
     .join('\n')
@@ -278,6 +283,40 @@ function checkoutTool(dir, name) {
   })
 }
 
+function syncTool(name, dir) {
+  const uv = process.env.UV ?? 'uv'
+  const python = path.join(dir, '.venv', 'bin', 'python')
+  try {
+    if (!fs.existsSync(python)) {
+      execFileSync(uv, ['venv', '--quiet', path.join(dir, '.venv')], {
+        stdio: 'inherit',
+      })
+    }
+    execFileSync(
+      uv,
+      [
+        'pip',
+        'install',
+        '--quiet',
+        '--python',
+        python,
+        '-e',
+        dir,
+        ...(TOOL_PYTHON_PINS[name] ?? []),
+      ],
+      { stdio: 'inherit' }
+    )
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      throw new Error(
+        'uv is required for Python gate tools (install uv or set UV to its path)'
+      )
+    }
+    throw error
+  }
+  console.log(`synced   ${name} (.venv via uv)`)
+}
+
 export function fetchTools(root) {
   fs.mkdirSync(TOOLS_DIR, { recursive: true })
   const tools = needs(root, 'tools')
@@ -291,6 +330,7 @@ export function fetchTools(root) {
       const before = toolHead(dir)
       checkoutTool(dir, name)
       const after = toolHead(dir)
+      syncTool(name, dir)
       console.log(
         before !== after ? `updated  ${dir}` : `ok       ${dir}`
       )
@@ -305,6 +345,7 @@ export function fetchTools(root) {
       { stdio: 'inherit' }
     )
     checkoutTool(dir, name)
+    syncTool(name, dir)
     console.log(`fetched  ${dir}`)
   }
 }

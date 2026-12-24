@@ -85,7 +85,7 @@ export function bin(root, name) {
 }
 
 export function pythonTool(name) {
-  const candidate = path.join(TOOLS_DIR, name, name)
+  const candidate = path.join(TOOLS_DIR, name, '.venv', 'bin', 'python')
   return fs.existsSync(candidate) ? candidate : null
 }
 
