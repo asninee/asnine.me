@@ -3,5 +3,6 @@
   "categories": {
     "correctness": "error",
     "suspicious": "error"
-  }
+  },
+  "ignorePatterns": [".gates/**"]
 }

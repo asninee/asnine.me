@@ -1,0 +1,11 @@
+{
+  "preset": "minimal",
+  "gates": [],
+  "commands": {
+    "ui": {
+      "run": ["node", "scripts/ui-contract.mjs"],
+      "phases": ["prepush", "ci"],
+      "unbaselined": true
+    }
+  }
+}
