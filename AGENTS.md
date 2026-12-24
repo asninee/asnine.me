@@ -13,7 +13,9 @@ skill at `skills/release/SKILL.md`.
   queries come from `src/lib/*` (existing async list components may await them).
   Keep new route/URL logic out of shared primitives.
 - Style with semantic tokens from `src/styles/base.css` (`bg`, `pri`, `sec`,
-  `bor`) and existing neutral utilities; no new hex or arbitrary values.
+  `bor`) and existing neutral utilities. Avoid new raw hex colors or arbitrary
+  layout values; preserve existing non-token values when matching their visual
+  output.
 - Preserve native elements, landmarks, heading order, labels, keyboard/focus
   behavior, and `noopener noreferrer` on external links.
 - Changing a shared component API or base token is a shared-contract change:

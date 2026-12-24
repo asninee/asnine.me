@@ -16,7 +16,8 @@ Check only concrete, observable issues:
 - Parent controls child internals, or child controls sibling placement.
 - Styling alone was abstracted without a stable owner/contract; or duplicated
   patterns now change independently.
-- Raw colors/arbitrary values bypass tokens; overrides signal wrong ownership.
+- Raw colors or arbitrary layout values bypass tokens; overrides signal wrong
+  ownership.
 - Extraction would alter semantics, heading order, labels, keyboard/focus
   behavior, or server/client boundaries.
 - A shared primitive API or token change is hidden in a local feature change.
