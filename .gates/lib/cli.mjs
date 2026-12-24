@@ -1,5 +1,5 @@
 import { git } from './util.mjs'
-import { check, baselineCmd, mapCmd } from './runner.mjs'
+import { check, baselineCmd } from './runner.mjs'
 import { hook } from './hooks.mjs'
 import { fetchTools, init } from './init.mjs'
 
@@ -18,7 +18,6 @@ const HELP = `gates: quality gates for agent-written TypeScript
       --strict                  a skipped gate fails
       --base <ref>              fail if the baseline rose since <ref>; size compares with <ref>
   gates baseline [--reset]      record current counts; without --reset counts only go down
-  gates map                     write the module map from the import graph to kb/
   gates hook pre|post           agent hooks (reads the hook event on stdin)
 
 Configure gates in .gates/config.json: "gates": ["types", "lint", "silence", "test"]
@@ -70,9 +69,6 @@ async function run(argv) {
       break
     case 'baseline':
       return baselineCmd(root(), opts)
-    case 'map':
-      process.exit(await mapCmd(root()))
-      break
     case 'hook': {
       const projectRoot =
         process.env.CLAUDE_PROJECT_DIR ?? root()

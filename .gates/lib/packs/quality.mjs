@@ -1,13 +1,28 @@
-import {
-  DIR,
-  bin,
-  clearMetrics,
-  pythonTool,
-  readMetrics,
-  run,
-  runJson,
-} from '../util.mjs'
-import { cruise } from '../graph.mjs'
+import { DIR, bin, runJson } from '../util.mjs'
+
+function cruise(ctx) {
+  ctx.cruised ??= cruiseOnce(ctx)
+  return ctx.cruised
+}
+
+async function cruiseOnce(ctx) {
+  const depcruise = bin(ctx.root, 'depcruise')
+  if (!depcruise) return { skipped: 'dependency-cruiser not installed' }
+  const result = await runJson(ctx.root, depcruise, [
+    '--config',
+    `${DIR}/depcruise.cjs`,
+    '--output-type',
+    'json',
+    ...ctx.config.src,
+  ])
+  // With an unsupported TypeScript (7.x) depcruise parses nothing and reports no violations.
+  if (result.data && !result.data.modules?.length) {
+    return {
+      failed: 'depcruise parsed no modules; check its parser and config src',
+    }
+  }
+  return result
+}
 
 export const qualityGates = {
   dead: {
@@ -69,42 +84,6 @@ export const qualityGates = {
             : `-> ${violation.to}`,
         })),
       }
-    },
-  },
-
-  dup: {
-    phases: ['ci'],
-    needs: { tools: ['dryer'] },
-    async run(ctx) {
-      const dryer = pythonTool('dryer')
-      if (!dryer) return { skipped: 'dryer not fetched (gates tools)' }
-      clearMetrics(ctx.root, 'dry.edn')
-      const r = await run(ctx.root, dryer, [
-        '--threshold',
-        String(ctx.config.dup.threshold),
-        ...ctx.config.src,
-      ])
-      const edn = readMetrics(ctx.root, 'dry.edn')
-      if (edn === null) {
-        return {
-          failed: `dryer wrote no .metrics/dry.edn: ${(r.err || r.out).trim().split('\n').pop()}`,
-        }
-      }
-      const violations = []
-      for (const chunk of edn.split(/\{:score /).slice(1)) {
-        const score = parseFloat(chunk)
-        const [left, right] = [
-          ...chunk.matchAll(/:file "([^"]+)", :start-line (\d+), :end-line (\d+)/g),
-        ]
-        if (!left || !right) continue
-        violations.push({
-          file: left[1],
-          line: +left[2],
-          rule: `dup:${right[1]}`,
-          msg: `${score.toFixed(2)} similar to ${right[1]}:${right[2]}-${right[3]}`,
-        })
-      }
-      return { violations }
     },
   },
 

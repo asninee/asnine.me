@@ -143,7 +143,6 @@ function defaultConfig(preset) {
     src: ['src'],
     tests: ['test'],
     crap: { threshold: 10 },
-    dup: { threshold: 0.82 },
   }
 }
 

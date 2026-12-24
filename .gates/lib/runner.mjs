@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { CODE, DIR, MAX_SHOWN, git, rel } from './util.mjs'
 import { BUILTIN_GATES, PRESETS, makeCommandGate } from './gates.mjs'
-import { MAP_FILE, refreshMap } from './graph.mjs'
 import {
   counts,
   dirtyFiles,
@@ -20,7 +19,6 @@ const DEFAULT_CONFIG = {
   src: ['src'],
   tests: ['test'],
   crap: { threshold: 10 },
-  dup: { threshold: 0.82 },
 }
 
 export function loadConfig(root) {
@@ -31,7 +29,6 @@ export function loadConfig(root) {
     ...DEFAULT_CONFIG,
     ...user,
     crap: { ...DEFAULT_CONFIG.crap, ...user.crap },
-    dup: { ...DEFAULT_CONFIG.dup, ...user.dup },
   }
   if (config.gates === undefined) {
     config.gates = exists
@@ -271,19 +268,6 @@ export async function baselineCmd(root, opts) {
     console.log(`${name.padEnd(8)}${total} violation(s) in baseline`)
   }
   writeBaseline(root, next)
-}
-
-export async function mapCmd(root) {
-  if (!fs.existsSync(path.join(root, 'kb'))) {
-    console.error('no kb/ here; the module map is written into a kb (agent-kb)')
-    process.exit(1)
-  }
-  const config = loadConfig(root)
-  const result = await refreshMap(root, config)
-  if (result === 'wrote') console.log(`wrote ${MAP_FILE}`)
-  else if (result === 'current') console.log(`${MAP_FILE} is current`)
-  else console.error(`map: ${result.skipped ?? result.failed}`)
-  return result === 'wrote' || result === 'current' ? 0 : 1
 }
 
 // Keep reportRaised exported from runner for callers that used it from the old entry.

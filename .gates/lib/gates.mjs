@@ -4,30 +4,18 @@ import { MAX_SHOWN, run } from './util.mjs'
 import { tsGates } from './packs/ts.mjs'
 import { qualityGates } from './packs/quality.mjs'
 import { testGates } from './packs/tests.mjs'
-import { mapGates } from './packs/map.mjs'
 
 // Built-in gates grouped in packs. Each declares its phases, init/tools needs and run(ctx).
 export const BUILTIN_GATES = {
   ...tsGates,
   ...qualityGates,
   ...testGates,
-  ...mapGates,
 }
 
 export const PRESETS = {
   minimal: ['types', 'lint', 'silence', 'test'],
   standard: ['types', 'lint', 'silence', 'size', 'dead', 'deps', 'test'],
-  strict: [
-    'types',
-    'lint',
-    'silence',
-    'size',
-    'dead',
-    'deps',
-    'test',
-    'crap',
-    'dup',
-  ],
+  strict: ['types', 'lint', 'silence', 'size', 'dead', 'deps', 'test', 'crap'],
 }
 
 // Turn a config command (or the legacy `verify` block) into a gate: exit code 0 is clean;

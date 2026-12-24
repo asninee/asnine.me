@@ -1,8 +1,6 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { CODE, git, readOrNull, readStdin, rel, signed, volume } from './util.mjs'
 import { isSourceFile } from './packs/ts.mjs'
-import { refreshMap } from './graph.mjs'
 import { loadBaseline, newViolations } from './baseline.mjs'
 import {
   enabledGateIds,
@@ -96,13 +94,8 @@ async function postHook(root, input) {
     gates[id].phases?.includes('edit')
   )
   const inSrc = isSourceFile(config, relFile)
-  const mapped =
-    inSrc && enabled.includes('map') && fs.existsSync(path.join(root, 'kb'))
-      ? refreshMap(root, config)
-      : null
   const baseline = loadBaseline(root)
   const results = await runGates(root, editGates, { files: [relFile] })
-  await mapped
 
   // The agent sees what each edit costs in code volume, so less code is visible while it works.
   const delta = inSrc
