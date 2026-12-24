@@ -39,6 +39,73 @@ export const isSourceFile = (config, file) =>
   config.src.some(dir => file.startsWith(`${dir}/`)) &&
   !isTestFile(config, file)
 
+// Keep only comment text, with code and string literals replaced by spaces so line numbers stay.
+// A fixture quoting a suppression directive inside a test string is not a suppression; real comments match.
+function commentText(text) {
+  const chars = [...text]
+  const out = Array(chars.length).fill(null)
+  let state = 'code'
+  for (let i = 0; i < chars.length; i += 1) {
+    const c = chars[i]
+    const next = chars[i + 1]
+    if (state === 'code') {
+      if (c === '/' && next === '/') {
+        state = 'line'
+        out[i] = ' '
+        out[i + 1] = ' '
+        i += 1
+      } else if (c === '/' && next === '*') {
+        state = 'block'
+        out[i] = ' '
+        out[i + 1] = ' '
+        i += 1
+      } else if (c === "'" || c === '"' || c === '`') {
+        state = c === "'" ? 'single' : c === '"' ? 'double' : 'template'
+        out[i] = ' '
+      } else {
+        out[i] = c === '\n' ? '\n' : ' '
+      }
+      continue
+    }
+    if (state === 'line') {
+      if (c === '\n') {
+        state = 'code'
+        out[i] = '\n'
+      } else out[i] = c
+      continue
+    }
+    if (state === 'block') {
+      if (c === '*' && next === '/') {
+        state = 'code'
+        out[i] = ' '
+        out[i + 1] = ' '
+        i += 1
+      } else {
+        out[i] = c === '\n' ? '\n' : c
+      }
+      continue
+    }
+    // string / template literal: skip escapes and the closing quote
+    if (c === '\\') {
+      out[i] = ' '
+      if (i + 1 < chars.length) {
+        out[i + 1] = chars[i + 1] === '\n' ? '\n' : ' '
+        i += 1
+      }
+    } else {
+      out[i] = c === '\n' ? '\n' : ' '
+      if (
+        (state === 'single' && c === "'") ||
+        (state === 'double' && c === '"') ||
+        (state === 'template' && c === '`')
+      ) {
+        state = 'code'
+      }
+    }
+  }
+  return out.join('')
+}
+
 // Built-in gates. Each declares the phases it belongs to, what init/tools must install, and run(ctx).
 // `unbaselined` gates (tests, size) never accept existing violations from the baseline.
 export const tsGates = {
@@ -122,7 +189,7 @@ export const tsGates = {
       for (const file of files) {
         const abs = path.join(ctx.root, file)
         if (!fs.existsSync(abs)) continue
-        fs.readFileSync(abs, 'utf8')
+        commentText(fs.readFileSync(abs, 'utf8'))
           .split('\n')
           .forEach((text, index) => {
             const match = text.match(SILENCERS)
