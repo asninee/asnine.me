@@ -46,9 +46,9 @@ export const BUILTIN_GATES = Object.fromEntries(
 )
 
 export const PRESETS = {
-  minimal: ['types', 'lint', 'silence', 'test'],
-  standard: ['types', 'lint', 'silence', 'size', 'dead', 'deps', 'test'],
-  strict: ['types', 'lint', 'silence', 'size', 'dead', 'deps', 'test', 'crap'],
+  minimal: ['types', 'format', 'lint', 'silence', 'test'],
+  standard: ['types', 'format', 'lint', 'silence', 'size', 'dead', 'deps', 'test'],
+  strict: ['types', 'format', 'lint', 'silence', 'size', 'dead', 'deps', 'test', 'crap'],
 }
 
 // Turn a config command (or the legacy `verify` block) into a gate: exit code 0 is clean;

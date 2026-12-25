@@ -2,7 +2,7 @@ import { DIR } from './util.mjs'
 
 // Gate metadata is always needed (presets, init, phase routing); implementations load on demand.
 export const PACKS = {
-  ts: ['types', 'lint', 'silence', 'size'],
+  ts: ['types', 'format', 'lint', 'silence', 'size'],
   quality: ['dead', 'deps'],
   tests: ['test', 'crap'],
 }
@@ -12,6 +12,11 @@ export const GATE_META = {
     pack: 'ts',
     phases: ['precommit', 'prepush', 'ci'],
     needs: {},
+  },
+  format: {
+    pack: 'ts',
+    phases: ['edit', 'precommit', 'prepush', 'ci'],
+    needs: { packages: ['oxfmt'], files: ['oxfmt.config.ts'] },
   },
   lint: {
     pack: 'ts',
