@@ -21,11 +21,11 @@ function template(name) {
 
 // Python tools come from upstream git; pin the commits the gates have been tested with.
 const TOOL_PINS = {
-  crapper: 'c757ec79a6c15dc815238bbd9c2f4601eb54d3cc',
+  crapper: 'fdd0c01387e4211c74b23c2cdd11c06d90883838',
 }
 
 // Upstream dependency ranges move faster than the pinned tool; pin the Python versions it was
-// tested with. (tree-sitter-language-pack 2.x removed download(), breaking crapper c757ec7.)
+// tested with. (tree-sitter-language-pack 2.x removed download(), which crapper fdd0c01 still uses.)
 const TOOL_PYTHON_PINS = {
   crapper: ['tree-sitter==0.26.1', 'tree-sitter-language-pack==1.25.2'],
 }
