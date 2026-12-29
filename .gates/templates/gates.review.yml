@@ -27,7 +27,11 @@ jobs:
         run: |
           if git cat-file -e "$BASE:__SCRIPT__" 2>/dev/null; then
             if [ "__TRUSTED_DIR__" = "." ]; then
-              git checkout "$BASE" -- __TRUSTED_PATHS__
+              if git cat-file -e "$BASE:lib" 2>/dev/null; then
+                git checkout "$BASE" -- __SCRIPT__ lib
+              else
+                git checkout "$BASE" -- __SCRIPT__
+              fi
             else
               rm -rf __TRUSTED_DIR__
               git archive "$BASE" __TRUSTED_DIR__ | tar -x -C .

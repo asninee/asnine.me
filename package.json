@@ -24,9 +24,9 @@
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix",
     "test": "vitest run",
-    "check:ui": "node .gates/gates.mjs check --gate ui",
+    "check:ui": "pnpm build && node scripts/ui-contract.mjs",
     "validate:source": "pnpm run --parallel \"/^(format:check|lint|check|test)$/\"",
-    "validate": "pnpm validate:source && pnpm build && pnpm check:ui"
+    "validate": "pnpm validate:source && pnpm check:ui"
   },
   "dependencies": {
     "@astrojs/mdx": "8.0.1",

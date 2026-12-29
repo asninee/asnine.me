@@ -71,10 +71,6 @@ export function renderCi(root, config = {}) {
   const review = template('gates.review.yml')
     .replaceAll('__SCRIPT__', script)
     .replaceAll('__TRUSTED_DIR__', path.posix.dirname(script))
-    .replaceAll(
-      '__TRUSTED_PATHS__',
-      path.posix.dirname(script) === '.' ? `${script} lib` : path.posix.dirname(script)
-    )
   return {
     [`${WORKFLOWS}/gates.yml`]: { content: gates, template: templateName, mode },
     [`${WORKFLOWS}/gates-review.yml`]: {

@@ -27,8 +27,9 @@
       "unbaselined": true
     },
     "ui": {
-      "run": ["node", "scripts/ui-contract.mjs"],
+      "run": ["pnpm", "check:ui"],
       "phases": ["prepush", "ci"],
+      "needs": ["node_modules"],
       "unbaselined": true
     }
   },

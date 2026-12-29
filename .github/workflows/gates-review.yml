@@ -27,7 +27,11 @@ jobs:
         run: |
           if git cat-file -e "$BASE:.gates/gates.mjs" 2>/dev/null; then
             if [ ".gates" = "." ]; then
-              git checkout "$BASE" -- .gates
+              if git cat-file -e "$BASE:lib" 2>/dev/null; then
+                git checkout "$BASE" -- .gates/gates.mjs lib
+              else
+                git checkout "$BASE" -- .gates/gates.mjs
+              fi
             else
               rm -rf .gates
               git archive "$BASE" .gates | tar -x -C .
