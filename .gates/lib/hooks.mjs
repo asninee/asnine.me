@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import {
   CODE,
@@ -22,6 +23,7 @@ const PROTECTED = [
   /^\.gates\//,
   /^\.oxlintrc\.jsonc?$/,
   /^oxlint\.config\.[cm]?[jt]s$/,
+  /^oxfmt\.config\.[cm]?[jt]s$/,
   /^knip\.jsonc?$/,
   /^tsconfig[^/]*\.json$/,
   /^\.claude\/settings\.json$/,
@@ -32,6 +34,7 @@ const PROTECTED_NAMES = [
   '.gates/',
   '.oxlintrc.json',
   'oxlint.config',
+  'oxfmt.config',
   'knip.json',
   'tsconfig',
   '.claude/settings.json',
@@ -54,6 +57,20 @@ const decide = (decision, reason) => {
     })
   )
   return 0
+}
+
+function recordAttention(root, event) {
+  if (process.env.GATES_TELEMETRY === '0') return
+  try {
+    const raw =
+      git(root, ['rev-parse', '--git-path', 'gates-attention.jsonl'])?.trim() ??
+      '.git/gates-attention.jsonl'
+    const file = path.resolve(root, raw)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.appendFileSync(file, `${JSON.stringify(event)}\n`)
+  } catch {
+    // Attention telemetry must never block the hook.
+  }
 }
 
 function preHook(root, tool, input) {
@@ -123,6 +140,13 @@ async function postHook(root, input) {
       )
     }
   }
+  recordAttention(root, {
+    at: new Date().toISOString(),
+    type: 'edit',
+    file: relFile,
+    delta,
+    failed: lines.length > 0,
+  })
   if (!lines.length) {
     if (sizeLine) {
       console.log(

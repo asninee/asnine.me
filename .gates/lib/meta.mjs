@@ -4,7 +4,7 @@ import { DIR } from './util.mjs'
 export const PACKS = {
   ts: ['types', 'format', 'lint', 'silence', 'size'],
   quality: ['dead', 'deps'],
-  tests: ['test', 'crap'],
+  tests: ['test', 'coverage', 'crap'],
 }
 
 export const GATE_META = {
@@ -53,6 +53,12 @@ export const GATE_META = {
   test: {
     pack: 'tests',
     phases: ['prepush', 'ci'],
+    needs: { packages: ['vitest'] },
+    unbaselined: true,
+  },
+  coverage: {
+    pack: 'tests',
+    phases: ['prepush', 'ci'],
     needs: { packages: ['vitest', '@vitest/coverage-v8'] },
     unbaselined: true,
   },
@@ -60,8 +66,7 @@ export const GATE_META = {
     pack: 'tests',
     phases: ['prepush', 'ci'],
     needs: {
-      packages: ['vitest', '@vitest/coverage-v8'],
-      tools: ['crapper'],
+      packages: ['vitest', '@vitest/coverage-v8', 'crap-ts'],
     },
   },
 }

@@ -1,0 +1,19 @@
+{
+  "source": "/Users/asnine/Development/agent-gates",
+  "commit": "c48d391c8f326a91235e237d5488b6c549944450",
+  "packs": [
+    "ts",
+    "tests"
+  ],
+  "workflows": {
+    ".github/workflows/gates.yml": {
+      "template": "gates.pnpm.yml",
+      "sha256": "cf9ab476275249caa03fdd6bcbf3594b224b69a0deca5086f7c74f8af44c3605"
+    },
+    ".github/workflows/gates-review.yml": {
+      "template": "gates.review.yml",
+      "sha256": "f5517f10ab104d90d41455058963e22bcb30958361e1d0cc8d833d734b051d7e"
+    }
+  },
+  "updatedAt": "2026-12-29T20:13:40.403Z"
+}

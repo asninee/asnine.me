@@ -1,0 +1,81 @@
+# managed by agent-gates
+# Opt-in risk summary/labels and auto-merge for low-risk PRs. Requires repo var GATES_AUTOMERGE=true.
+name: risk-review
+on: [pull_request]
+permissions: {}
+concurrency:
+  group: risk-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tier: ${{ steps.risk.outputs.tier }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24 }
+      - id: risk
+        name: Classify risk with the trusted base script
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "$BASE:__SCRIPT__" 2>/dev/null; then
+            if [ "__TRUSTED_DIR__" = "." ]; then
+              git checkout "$BASE" -- __TRUSTED_PATHS__
+            else
+              rm -rf __TRUSTED_DIR__
+              git archive "$BASE" __TRUSTED_DIR__ | tar -x -C .
+            fi
+            if node __SCRIPT__ risk --base "$BASE" > risk.txt 2>/dev/null && grep -q '^risk: ' risk.txt; then
+              tier=$(sed -n 's/^risk: \([a-z]*\).*/\1/p' risk.txt | head -1)
+            else
+              echo "risk: high (trusted base script has no risk classifier)" > risk.txt
+              tier=high
+            fi
+          else
+            echo "risk: high (no trusted gates script on base)" > risk.txt
+            tier=high
+          fi
+          case "$tier" in low|medium|high) ;; *) echo "invalid risk tier: $tier" >&2; exit 1 ;; esac
+          cat risk.txt >> "$GITHUB_STEP_SUMMARY"
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+  label:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Label risk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TIER: ${{ needs.review.outputs.tier }}
+        run: |
+          for spec in low:0E8A16 medium:D4A72C high:B60205; do
+            level=${spec%%:*}
+            color=${spec##*:}
+            gh label create "risk:$level" --color "$color" --force >/dev/null 2>&1 || true
+          done
+          gh pr edit "${{ github.event.pull_request.number }}" --add-label "risk:$TIER"
+  merge:
+    needs: [review, label]
+    if: needs.review.outputs.tier == 'low' && vars.GATES_AUTOMERGE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enable auto-merge for low risk (opt-in)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh pr merge "${{ github.event.pull_request.number }}" --auto --squash

@@ -13,7 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gates:
+    uses: ./.github/workflows/gates.yml
+
   validate:
+    needs: gates
     runs-on: ubuntu-latest
     outputs:
       failure: ${{ steps.failure.outputs.name }}
@@ -36,22 +40,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Validate source
-        id: source
+      - name: Check release
         env:
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
         run: |
           if [[ "$BRANCH_NAME" == release/* ]]; then
             RELEASE_BRANCH="$BRANCH_NAME" pnpm release:check "${BRANCH_NAME#release/}"
           fi
-          pnpm validate:source
 
       - name: Build
         id: build
         run: pnpm build
-
-      - name: Check UI contract
-        run: pnpm check:ui
 
       - name: Audit site
         id: lighthouse
@@ -96,11 +95,10 @@ jobs:
         id: failure
         if: failure()
         env:
-          SOURCE: ${{ steps.source.conclusion }}
           BUILD: ${{ steps.build.conclusion }}
           LIGHTHOUSE: ${{ steps.lighthouse-retry.outcome == 'success' && 'success' || steps.lighthouse.outcome }}
         run: |
-          for check in source build lighthouse; do
+          for check in build lighthouse; do
             result=$(printenv "${check^^}")
             if [ "$result" = failure ]; then
               echo "name=$check" >> "$GITHUB_OUTPUT"
@@ -110,7 +108,7 @@ jobs:
           echo 'name=setup' >> "$GITHUB_OUTPUT"
 
   report:
-    needs: validate
+    needs: [gates, validate]
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
@@ -120,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Report success
-        if: needs.validate.result == 'success'
+        if: needs.gates.result == 'success' && needs.validate.result == 'success'
         uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: checks
@@ -133,12 +131,12 @@ jobs:
             [View run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
 
       - name: Report failure
-        if: needs.validate.result == 'failure'
+        if: needs.gates.result == 'failure' || needs.validate.result == 'failure'
         uses: marocchino/sticky-pull-request-comment@v3
         with:
           header: checks
           skip_unchanged: true
           message: |
-            **Checks failed** · `${{ needs.validate.outputs.failure }}`
+            **Checks failed** · `${{ needs.gates.result == 'failure' && 'gates' || needs.validate.outputs.failure }}`
 
             [View run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})

@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { DIR, TOOLS_DIR, git } from './util.mjs'
+import { DIR, git } from './util.mjs'
 import { PRESETS } from './gates.mjs'
 import { packsFor } from './meta.mjs'
 import { enabledGateIds, loadConfig, needs } from './runner.mjs'
+import { readManifest, recordInitWorkflows, renderCi, writeManifest } from './ci.mjs'
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -17,17 +17,6 @@ const PUSH_HOOK_LINE =
 
 function template(name) {
   return fs.readFileSync(path.join(REPO_ROOT, 'templates', name), 'utf8')
-}
-
-// Python tools come from upstream git; pin the commits the gates have been tested with.
-const TOOL_PINS = {
-  crapper: 'fdd0c01387e4211c74b23c2cdd11c06d90883838',
-}
-
-// Upstream dependency ranges move faster than the pinned tool; pin the Python versions it was
-// tested with. (tree-sitter-language-pack 2.x removed download(), which crapper fdd0c01 still uses.)
-const TOOL_PYTHON_PINS = {
-  crapper: ['tree-sitter==0.26.1', 'tree-sitter-language-pack==1.25.2'],
 }
 
 function packageManager(root) {
@@ -135,10 +124,12 @@ const CORE_LIB_FILES = [
   'baseline.mjs',
   'meta.mjs',
   'gates.mjs',
+  'risk.mjs',
   'runner.mjs',
   'hooks.mjs',
   'cli.mjs',
   'init.mjs',
+  'ci.mjs',
 ]
 
 // Copy the core harness plus only the packs the config enables. Config and baseline stay put.
@@ -160,28 +151,37 @@ function copyHarness(root, config, notes) {
   for (const file of CORE_LIB_FILES) {
     fs.copyFileSync(path.join(lib, file), path.join(libTarget, file))
   }
+  const templatesDir = path.join(REPO_ROOT, 'templates')
+  const templatesTarget = path.join(target, 'templates')
+  fs.rmSync(templatesTarget, { recursive: true, force: true })
+  fs.mkdirSync(templatesTarget, { recursive: true })
+  for (const file of ['gates.pnpm.yml', 'gates.npm.yml', 'gates.review.yml']) {
+    fs.copyFileSync(path.join(templatesDir, file), path.join(templatesTarget, file))
+  }
+  const previous = readManifest(root)
   const packs = packsFor(enabledGateIds(config))
   for (const pack of packs) {
     const targetPack = path.join(libTarget, 'packs', `${pack}.mjs`)
     fs.mkdirSync(path.dirname(targetPack), { recursive: true })
     fs.copyFileSync(path.join(lib, 'packs', `${pack}.mjs`), targetPack)
   }
+  fs.writeFileSync(
+    path.join(target, 'manifest.json'),
+    `${JSON.stringify(
+      {
+        source: REPO_ROOT,
+        commit: git(REPO_ROOT, ['rev-parse', 'HEAD'])?.trim() ?? null,
+        packs,
+        workflows: previous?.workflows ?? {},
+        updatedAt: new Date().toISOString(),
+      },
+      null,
+      2
+    )}\n`
+  )
   notes.push(
     `copied   ${DIR}/gates.mjs, ${DIR}/lib (${packs.length ? packs.join(', ') : 'custom commands only'})`
   )
-}
-
-function workflowText(root, pm) {
-  const text = template(`gates.${pm === 'pnpm' ? 'pnpm' : 'npm'}.yml`)
-  if (needs(root, 'tools').length) return text
-  return text
-    .split('\n')
-    .filter(
-      line =>
-        !line.includes('astral-sh/setup-uv@') &&
-        !line.includes('node .gates/gates.mjs tools')
-    )
-    .join('\n')
 }
 
 function defaultConfig(preset) {
@@ -225,13 +225,22 @@ export function init(dir, opts = {}) {
     template('SKILL.md'),
     notes
   )
-  const pm = packageManager(root)
   writeIfAbsent(
     root,
-    '.github/workflows/gates.yml',
-    workflowText(root, pm),
+    '.claude/skills/cold-read/SKILL.md',
+    template('cold-read/SKILL.md'),
     notes
   )
+  const pm = packageManager(root)
+  const manifest = readManifest(root)
+  if (manifest) {
+    recordInitWorkflows(root, config, manifest, notes)
+    writeManifest(root, manifest)
+  } else {
+    for (const [file, entry] of Object.entries(renderCi(root, config))) {
+      writeIfAbsent(root, file, entry.content, notes)
+    }
+  }
   notes.push(ensureIgnored(root, ['.metrics/', 'coverage/']))
   const packages = needs(root, 'packages')
   if (pm === 'pnpm' && packages.includes('@swc/core')) {
@@ -246,7 +255,6 @@ export function init(dir, opts = {}) {
   const add = { pnpm: 'pnpm add -D', yarn: 'yarn add -D', bun: 'bun add -d', npm: 'npm i -D' }[pm]
   const steps = [
     packages.length && `${add} ${packages.join(' ')}`,
-    needs(root, 'tools').length && `node ${DIR}/gates.mjs tools`,
     `node ${DIR}/gates.mjs baseline`,
     `commit ${DIR}/, the configs and .claude/`,
   ]
@@ -255,97 +263,4 @@ export function init(dir, opts = {}) {
 
 function enabledSummary(config) {
   return config.gates.join(', ')
-}
-
-function toolHead(dir) {
-  try {
-    return execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-  } catch {
-    return null
-  }
-}
-
-function checkoutTool(dir, name) {
-  const pin = TOOL_PINS[name]
-  if (!pin || toolHead(dir) === pin) return
-  try {
-    execFileSync('git', ['-C', dir, 'fetch', '-q', '--depth', '1', 'origin', pin], {
-      stdio: 'inherit',
-    })
-  } catch {
-    // The commit may already be in the local history.
-  }
-  execFileSync('git', ['-C', dir, 'checkout', '-q', '--detach', pin], {
-    stdio: 'inherit',
-  })
-}
-
-function syncTool(name, dir) {
-  const uv = process.env.UV ?? 'uv'
-  const python = path.join(dir, '.venv', 'bin', 'python')
-  try {
-    if (!fs.existsSync(python)) {
-      execFileSync(uv, ['venv', '--quiet', path.join(dir, '.venv')], {
-        stdio: 'inherit',
-      })
-    }
-    execFileSync(
-      uv,
-      [
-        'pip',
-        'install',
-        '--quiet',
-        '--python',
-        python,
-        '-e',
-        dir,
-        ...(TOOL_PYTHON_PINS[name] ?? []),
-      ],
-      { stdio: 'inherit' }
-    )
-  } catch (error) {
-    if (error?.code === 'ENOENT') {
-      throw new Error(
-        'uv is required for Python gate tools (install uv or set UV to its path)'
-      )
-    }
-    throw error
-  }
-  console.log(`synced   ${name} (.venv via uv)`)
-}
-
-export function fetchTools(root) {
-  fs.mkdirSync(TOOLS_DIR, { recursive: true })
-  const tools = needs(root, 'tools')
-  if (!tools.length) {
-    console.log('no tools needed by the enabled gates')
-    return
-  }
-  for (const name of tools) {
-    const dir = path.join(TOOLS_DIR, name)
-    if (fs.existsSync(dir)) {
-      const before = toolHead(dir)
-      checkoutTool(dir, name)
-      const after = toolHead(dir)
-      syncTool(name, dir)
-      console.log(
-        before !== after ? `updated  ${dir}` : `ok       ${dir}`
-      )
-      continue
-    }
-    const pin = TOOL_PINS[name]
-    execFileSync(
-      'git',
-      pin
-        ? ['clone', '-q', `https://github.com/unclebob/${name}`, dir]
-        : ['clone', '-q', '--depth', '1', `https://github.com/unclebob/${name}`, dir],
-      { stdio: 'inherit' }
-    )
-    checkoutTool(dir, name)
-    syncTool(name, dir)
-    console.log(`fetched  ${dir}`)
-  }
 }

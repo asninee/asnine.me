@@ -1,13 +1,11 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
 
 export const DIR = '.gates'
 export const MAX_SHOWN = 8
-export const LCOV = 'coverage/lcov.info'
-export const TOOLS_DIR =
-  process.env.GATES_TOOLS ?? path.join(os.homedir(), '.cache', 'agent-gates')
+export const COVERAGE_JSON = 'coverage/coverage-final.json'
 
 // Files a TypeScript project's static gates read.
 export const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
@@ -84,21 +82,36 @@ export function bin(root, name) {
   return fs.existsSync(candidate) ? candidate : null
 }
 
-export function pythonTool(name) {
-  const candidate = path.join(TOOLS_DIR, name, '.venv', 'bin', 'python')
-  return fs.existsSync(candidate) ? candidate : null
-}
-
 export function git(root, args) {
   try {
     return execFileSync('git', args, {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 16 * 1024 * 1024,
     })
   } catch {
     return null
   }
+}
+
+// Content identity of the work tree the gates see (tracked + untracked non-ignored files).
+export function worktreeHash(root) {
+  const listed =
+    git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']) ?? ''
+  const files = listed.split('\0').filter(Boolean).sort()
+  const hash = createHash('sha256')
+  for (const file of files) {
+    hash.update(file)
+    hash.update('\0')
+    try {
+      hash.update(fs.readFileSync(path.join(root, file)))
+    } catch {
+      hash.update('\0missing')
+    }
+    hash.update('\0')
+  }
+  return hash.digest('hex')
 }
 
 // Why a tool broke, in one line. A Node crash starts with a stack location, so the line
@@ -148,15 +161,6 @@ export function changedSince(root, base, staged) {
     ? ''
     : (git(root, ['ls-files', '--others', '--exclude-standard']) ?? '')
   return [...new Set(`${diff}\n${untracked}`.split('\n').filter(Boolean))]
-}
-
-export function readMetrics(root, name) {
-  const file = path.join(root, '.metrics', name)
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
-}
-
-export function clearMetrics(root, name) {
-  fs.rmSync(path.join(root, '.metrics', name), { force: true })
 }
 
 export function listFiles(root, dirs) {

@@ -1,0 +1,57 @@
+# managed by agent-gates
+# The gate the agent cannot skip: the same checks as the pre-commit hook, plus the slow ones.
+name: gates
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: gates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: __PNPM_VERSION__
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+__CACHE_STEPS__
+      - name: Risk summary
+        if: github.event_name == 'pull_request'
+        env:
+          GATES_TELEMETRY: .metrics/gates.jsonl
+        run: node __SCRIPT__ risk --base ${{ github.event.pull_request.base.sha }} >> "$GITHUB_STEP_SUMMARY" || true
+      # A human accepts a raised baseline with a commit trailer or PR label; the agent guard denies both.
+      - name: Gates
+        env:
+          GATES_TELEMETRY: .metrics/gates.jsonl
+          # Trust Checks-Run only on non-default branch pushes; PRs, tags, main and deploy always rerun all.
+          GATES_ALLOW_TRAILER: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && '1' || '' }}
+          GATES_ALLOW_RAISE: ${{ (contains(github.event.head_commit.message, 'Gates-Allow-Raise:') || contains(github.event.pull_request.labels.*.name, 'gates-allow-raise')) && '1' || '' }}
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -n "$base" ]; then
+            node __SCRIPT__ check --all --strict --base "$base"
+          else
+            node __SCRIPT__ check --all --strict
+          fi
+      - name: Gate summary
+        if: always()
+        env:
+          GATES_TELEMETRY: .metrics/gates.jsonl
+        run: node __SCRIPT__ stats --last 1 >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload gate telemetry
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gates-telemetry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .metrics/gates.jsonl
+          if-no-files-found: ignore
