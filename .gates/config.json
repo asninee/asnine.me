@@ -1,0 +1,39 @@
+{
+  "preset": "minimal",
+  "gates": [],
+  "commands": {
+    "format": {
+      "run": ["pnpm", "format:check"],
+      "phases": ["edit", "precommit", "prepush", "ci"],
+      "needs": ["node_modules"],
+      "unbaselined": true
+    },
+    "lint": {
+      "run": ["pnpm", "lint"],
+      "phases": ["edit", "precommit", "prepush", "ci"],
+      "needs": ["node_modules"],
+      "unbaselined": true
+    },
+    "check": {
+      "run": ["pnpm", "check"],
+      "phases": ["precommit", "prepush", "ci"],
+      "needs": ["node_modules"],
+      "unbaselined": true
+    },
+    "test": {
+      "run": ["pnpm", "test"],
+      "phases": ["prepush", "ci"],
+      "needs": ["node_modules"],
+      "unbaselined": true
+    },
+    "ui": {
+      "run": ["pnpm", "check:ui"],
+      "phases": ["prepush", "ci"],
+      "needs": ["node_modules"],
+      "unbaselined": true
+    }
+  },
+  "ci": {
+    "mode": "reusable"
+  }
+}
